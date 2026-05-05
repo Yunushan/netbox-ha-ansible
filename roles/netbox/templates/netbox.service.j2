@@ -1,0 +1,29 @@
+[Unit]
+Description=NetBox WSGI Service
+Documentation=https://docs.netbox.dev/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ netbox_user }}
+Group={{ netbox_group }}
+WorkingDirectory={{ netbox_current_dir }}/netbox
+ExecStart={{ netbox_venv_path }}/bin/gunicorn --pythonpath {{ netbox_current_dir }}/netbox --config {{ netbox_current_dir }}/gunicorn.py netbox.wsgi
+Restart=on-failure
+RestartSec=5
+RuntimeDirectory=netbox
+Environment=PYTHONUNBUFFERED=1
+{% if netbox_systemd_hardening | bool %}
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+ReadWritePaths={% for path in netbox_systemd_readwrite_paths %} {{ path }}{% endfor %}
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+{% endif %}
+
+[Install]
+WantedBy=multi-user.target

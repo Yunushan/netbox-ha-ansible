@@ -1,0 +1,16 @@
+---
+- name: Detect virtualization and infrastructure provider
+  hosts: all
+  gather_facts: true
+  become: true
+  roles:
+    - role: platform_detect
+  post_tasks:
+    - name: Show platform classification
+      ansible.builtin.debug:
+        msg:
+          host: "{{ inventory_hostname }}"
+          provider: "{{ netbox_platform_detection.provider }}"
+          virtualization_type: "{{ netbox_platform_detection.virtualization_type }}"
+          virtualization_role: "{{ netbox_platform_detection.virtualization_role }}"
+          tags: "{{ netbox_platform_detection.recommended_inventory_tags }}"

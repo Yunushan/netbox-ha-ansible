@@ -1,0 +1,12 @@
+---
+- name: Restart haproxy
+  ansible.builtin.service:
+    name: "{{ netbox_services.haproxy }}"
+    state: restarted
+  failed_when: false
+
+- name: Restart keepalived
+  ansible.builtin.service:
+    name: "{{ netbox_services.keepalived }}"
+    state: restarted
+  failed_when: false

@@ -1,0 +1,67 @@
+---
+- name: Ensure HAProxy directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - /etc/haproxy
+    - /etc/haproxy/certs
+
+- name: Template HAProxy configuration
+  ansible.builtin.template:
+    src: haproxy.cfg.j2
+    dest: /etc/haproxy/haproxy.cfg
+    owner: root
+    group: root
+    mode: '0640'
+  notify: Restart haproxy
+  no_log: true
+
+- name: Enable and start HAProxy
+  ansible.builtin.service:
+    name: "{{ netbox_services.haproxy }}"
+    state: started
+    enabled: true
+  failed_when: false
+
+- name: Template keepalived configuration
+  ansible.builtin.template:
+    src: keepalived.conf.j2
+    dest: /etc/keepalived/keepalived.conf
+    owner: root
+    group: root
+    mode: '0640'
+  notify: Restart keepalived
+  when:
+    - netbox_lb_mode == 'haproxy_keepalived'
+    - netbox_vip_provider == 'keepalived'
+    - ansible_system == 'Linux'
+  no_log: true
+
+- name: Enable and start keepalived
+  ansible.builtin.service:
+    name: "{{ netbox_services.keepalived }}"
+    state: started
+    enabled: true
+  when:
+    - netbox_lb_mode == 'haproxy_keepalived'
+    - netbox_vip_provider == 'keepalived'
+    - ansible_system == 'Linux'
+  failed_when: false
+
+- name: Install BSD CARP note when selected
+  ansible.builtin.copy:
+    dest: /usr/local/etc/netbox-ha-carp-example.conf
+    mode: '0644'
+    content: |
+      # Example only. Adapt to your BSD release and interface naming.
+      # ifconfig_{{ netbox_vip_interface }}="inet {{ netbox_node_ip | default(ansible_host) }} netmask 255.255.255.0"
+      # cloned_interfaces="carp0"
+      # ifconfig_carp0="vhid {{ keepalived_virtual_router_id }} advskew {{ 255 - (keepalived_priority | int) }} pass {{ keepalived_auth_pass }} {{ netbox_vip }}/32"
+  when:
+    - netbox_vip_provider == 'carp'
+    - ansible_os_family in ['FreeBSD', 'OpenBSD', 'NetBSD']
+  no_log: true

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+OUTDIR="{{ netbox_diagnostics_dir }}/bundle-$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "${OUTDIR}"
+chmod 0750 "${OUTDIR}"
+
+capture() {
+  local name="$1"; shift
+  echo "# $*" > "${OUTDIR}/${name}.txt"
+  "$@" >> "${OUTDIR}/${name}.txt" 2>&1 || true
+}
+
+capture uname uname -a
+capture os_release cat /etc/os-release
+capture ip_addr ip addr
+capture ip_route ip route
+capture services systemctl --no-pager --full status netbox netbox-rq haproxy keepalived redis redis-server patroni etcd nginx apache2 httpd
+capture patroni patronictl -c {{ netbox_conf_paths.patroni_conf }} list
+capture redis_sentinel redis-cli -h 127.0.0.1 -p {{ redis_sentinel_port }} -a '{{ redis_password }}' SENTINEL masters
+capture haproxy bash -c 'echo "show stat" | socat - /run/haproxy/admin.sock'
+capture platform cat /etc/ansible/facts.d/netbox_platform.fact
+capture health /usr/local/sbin/netbox-ha-health
+
+find /var/log/netbox -type f -maxdepth 1 -name '*.log' -exec cp {} "${OUTDIR}" \; 2>/dev/null || true
+
+tar -C "{{ netbox_diagnostics_dir }}" -czf "${OUTDIR}.tar.gz" "$(basename "${OUTDIR}")"
+echo "${OUTDIR}.tar.gz"

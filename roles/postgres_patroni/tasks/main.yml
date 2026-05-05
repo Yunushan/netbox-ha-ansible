@@ -1,0 +1,118 @@
+---
+- name: Resolve Patroni node IP
+  ansible.builtin.set_fact:
+    patroni_node_ip: "{{ netbox_node_ip | default(ansible_host | default(ansible_default_ipv4.address)) }}"
+
+- name: Ensure Patroni and etcd directories exist
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default('root') }}"
+    group: "{{ item.group | default('root') }}"
+    mode: "{{ item.mode | default('0755') }}"
+  loop:
+    - path: "{{ netbox_conf_paths.patroni_conf | dirname }}"
+      mode: '0755'
+    - path: "{{ etcd_data_dir }}"
+      mode: '0700'
+    - path: "{{ postgresql_data_dir }}"
+      owner: postgres
+      group: postgres
+      mode: '0700'
+  failed_when: false
+
+- name: Template etcd configuration
+  ansible.builtin.template:
+    src: etcd.conf.j2
+    dest: "{{ netbox_conf_paths.etcd_conf }}"
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart etcd
+
+- name: Template Patroni configuration
+  ansible.builtin.template:
+    src: patroni.yml.j2
+    dest: "{{ netbox_conf_paths.patroni_conf }}"
+    owner: root
+    group: root
+    mode: '0640'
+  notify: Restart patroni
+  no_log: true
+
+- name: Enable and start etcd
+  ansible.builtin.service:
+    name: "{{ netbox_services.etcd }}"
+    state: started
+    enabled: true
+  failed_when: false
+
+- name: Wait for etcd client API
+  ansible.builtin.wait_for:
+    host: "{{ patroni_node_ip }}"
+    port: "{{ etcd_client_port }}"
+    timeout: 60
+  failed_when: false
+
+- name: Enable and start Patroni
+  ansible.builtin.service:
+    name: "{{ netbox_services.patroni }}"
+    state: started
+    enabled: true
+  failed_when: false
+
+- name: Wait for Patroni REST API
+  ansible.builtin.wait_for:
+    host: "{{ patroni_node_ip }}"
+    port: "{{ patroni_rest_port }}"
+    timeout: 120
+  failed_when: false
+
+- name: Wait for PostgreSQL port
+  ansible.builtin.wait_for:
+    host: "{{ patroni_node_ip }}"
+    port: "{{ postgresql_port }}"
+    timeout: 180
+  failed_when: false
+
+- name: Create NetBox PostgreSQL user on bootstrap node
+  community.postgresql.postgresql_user:
+    name: "{{ netbox_db_user }}"
+    password: "{{ netbox_db_password }}"
+    login_user: "{{ postgresql_superuser }}"
+    login_password: "{{ postgresql_superuser_password }}"
+    login_host: "{{ hostvars[groups['netbox_cluster'][0]].netbox_node_ip | default(hostvars[groups['netbox_cluster'][0]].ansible_host) }}"
+    port: "{{ postgresql_port }}"
+    encrypted: true
+    state: present
+  delegate_to: "{{ groups['netbox_cluster'][0] }}"
+  run_once: true
+  when: patroni_create_db | bool
+  no_log: true
+  failed_when: false
+
+- name: Create NetBox PostgreSQL database on bootstrap node
+  community.postgresql.postgresql_db:
+    name: "{{ netbox_db_name }}"
+    owner: "{{ netbox_db_user }}"
+    login_user: "{{ postgresql_superuser }}"
+    login_password: "{{ postgresql_superuser_password }}"
+    login_host: "{{ hostvars[groups['netbox_cluster'][0]].netbox_node_ip | default(hostvars[groups['netbox_cluster'][0]].ansible_host) }}"
+    port: "{{ postgresql_port }}"
+    state: present
+  delegate_to: "{{ groups['netbox_cluster'][0] }}"
+  run_once: true
+  when: patroni_create_db | bool
+  no_log: true
+  failed_when: false
+
+- name: Record Patroni cluster status
+  ansible.builtin.command: "patronictl -c {{ netbox_conf_paths.patroni_conf }} list"
+  register: patroni_status
+  changed_when: false
+  failed_when: false
+
+- name: Show Patroni status
+  ansible.builtin.debug:
+    var: patroni_status.stdout_lines
+  when: patroni_status.stdout is defined

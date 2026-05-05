@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Ansible
+*.retry
+.ansible/
+.collections/
+roles/external/
+
+# Secrets and generated files
+group_vars/vault.yml
+host_vars/*/vault.yml
+*.vault
+reports/
+backups/
+artifacts/
+*.pem
+*.key
+*.crt
+*.csr
+
+# Editors
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Molecule
+.molecule/
+.pytest_cache/

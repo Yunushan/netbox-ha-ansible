@@ -1,0 +1,11 @@
+---
+profile: production
+exclude_paths:
+  - .venv/
+  - .collections/
+  - reports/
+warn_list:
+  - command-instead-of-module
+  - package-latest
+skip_list:
+  - name[casing]

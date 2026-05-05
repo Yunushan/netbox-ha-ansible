@@ -1,0 +1,15 @@
+---
+- name: Health check NetBox HA cluster
+  hosts: netbox_cluster
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Run local NetBox HA health check
+      ansible.builtin.command: /usr/local/sbin/netbox-ha-health
+      register: netbox_health
+      changed_when: false
+      failed_when: netbox_health.rc not in [0]
+
+    - name: Print health output
+      ansible.builtin.debug:
+        var: netbox_health.stdout_lines

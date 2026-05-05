@@ -1,0 +1,39 @@
+---
+- name: Prepare a NetBox HA node for removal
+  hosts: "{{ netbox_target_node }}"
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Require explicit confirmation
+      ansible.builtin.assert:
+        that:
+          - netbox_remove_confirm | default(false) | bool
+        fail_msg: "Set -e netbox_remove_confirm=true after draining the node."
+
+    - name: Stop NetBox services
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop:
+        - netbox
+        - netbox-rq
+      failed_when: false
+
+    - name: Stop web and HA services
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop:
+        - nginx
+        - apache2
+        - httpd
+        - haproxy
+        - keepalived
+      failed_when: false
+
+    - name: Removal note
+      ansible.builtin.debug:
+        msg: >-
+          Remove this host from inventory, then update Patroni/etcd and Redis Sentinel membership according to docs/RUNBOOK.md.

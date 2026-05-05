@@ -1,0 +1,34 @@
+---
+name: Bug report
+description: Report an issue with the deployment kit
+title: "[bug]: "
+labels: [bug]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What happened?
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Target OS
+      placeholder: Ubuntu 24.04, Rocky 9, FreeBSD 14, etc.
+  - type: input
+    id: ansible
+    attributes:
+      label: Ansible version
+  - type: textarea
+    id: vars
+    attributes:
+      label: Relevant variables
+      description: Redact secrets.
+      render: yaml
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Redact secrets and host-sensitive data.
+      render: text

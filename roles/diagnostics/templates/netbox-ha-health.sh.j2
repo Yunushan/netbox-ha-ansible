@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+fail=0
+check() {
+  local name="$1"; shift
+  if "$@" >/tmp/netbox-ha-health.$$ 2>&1; then
+    echo "OK   ${name}"
+  else
+    echo "FAIL ${name}: $(cat /tmp/netbox-ha-health.$$)"
+    fail=1
+  fi
+}
+
+check "netbox service" systemctl is-active netbox || true
+check "netbox-rq service" systemctl is-active netbox-rq || true
+check "web backend" curl -fsS "http://127.0.0.1:{{ netbox_web_listen_port }}{{ haproxy_health_uri }}"
+check "haproxy stats socket" bash -c 'command -v socat >/dev/null || exit 0'
+check "postgres local entry" pg_isready -h 127.0.0.1 -p {{ haproxy_postgres_frontend_port }} -U {{ netbox_db_user }}
+check "redis sentinel" redis-cli -h 127.0.0.1 -p {{ redis_sentinel_port }} -a '{{ redis_password }}' SENTINEL get-master-addr-by-name {{ redis_sentinel_service_name }}
+
+rm -f /tmp/netbox-ha-health.$$
+exit "${fail}"

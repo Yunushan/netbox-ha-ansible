@@ -1,0 +1,58 @@
+---
+netbox_os_base_packages:
+  - ca-certificates
+  - curl
+  - git
+  - gnupg
+  - lsb-release
+  - rsync
+  - sudo
+  - tar
+  - unzip
+  - acl
+  - build-essential
+  - libffi-dev
+  - libjpeg-dev
+  - libpq-dev
+  - libssl-dev
+  - libxml2-dev
+  - libxslt1-dev
+  - zlib1g-dev
+  - python3
+  - python3-dev
+  - python3-pip
+  - python3-venv
+  - python3-psycopg2
+netbox_os_postgres_packages:
+  - postgresql
+  - postgresql-contrib
+  - patroni
+  - etcd-server
+netbox_os_redis_packages:
+  - redis-server
+netbox_os_haproxy_packages:
+  - haproxy
+  - keepalived
+netbox_os_nginx_packages:
+  - nginx
+netbox_os_apache_packages:
+  - apache2
+  - libapache2-mod-wsgi-py3
+netbox_service_names:
+  nginx: nginx
+  apache: apache2
+  haproxy: haproxy
+  keepalived: keepalived
+  redis: redis-server
+  redis_sentinel: redis-sentinel
+  patroni: patroni
+  etcd: etcd
+netbox_paths:
+  nginx_site_available: /etc/nginx/sites-available/netbox.conf
+  nginx_site_enabled: /etc/nginx/sites-enabled/netbox.conf
+  apache_site_available: /etc/apache2/sites-available/netbox.conf
+  apache_site_enabled: /etc/apache2/sites-enabled/netbox.conf
+  redis_conf: /etc/redis/redis.conf
+  redis_sentinel_conf: /etc/redis/sentinel.conf
+  patroni_conf: /etc/patroni/netbox.yml
+  etcd_conf: /etc/default/etcd

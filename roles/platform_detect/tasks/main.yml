@@ -1,0 +1,126 @@
+---
+- name: Check Proxmox VE filesystem marker
+  ansible.builtin.stat:
+    path: /etc/pve
+  register: netbox_pve_path
+  failed_when: false
+
+- name: Check Proxmox version command
+  ansible.builtin.command: pveversion --verbose
+  register: netbox_pveversion
+  changed_when: false
+  failed_when: false
+
+- name: Check VMware tools command
+  ansible.builtin.command: vmware-toolbox-cmd -v
+  register: netbox_vmware_tools
+  changed_when: false
+  failed_when: false
+
+- name: Detect virtualization through systemd-detect-virt
+  ansible.builtin.command: systemd-detect-virt
+  register: netbox_systemd_detect_virt
+  changed_when: false
+  failed_when: false
+  when: ansible_service_mgr | default('') == 'systemd'
+
+- name: Read DMI product name
+  ansible.builtin.slurp:
+    src: /sys/class/dmi/id/product_name
+  register: netbox_dmi_product_name_raw
+  failed_when: false
+  when: ansible_system == 'Linux'
+
+- name: Read DMI sys vendor
+  ansible.builtin.slurp:
+    src: /sys/class/dmi/id/sys_vendor
+  register: netbox_dmi_sys_vendor_raw
+  failed_when: false
+  when: ansible_system == 'Linux'
+
+- name: Decode DMI facts
+  ansible.builtin.set_fact:
+    netbox_dmi_product_name: "{{ (netbox_dmi_product_name_raw.content | default('') | b64decode | trim) if netbox_dmi_product_name_raw is defined and netbox_dmi_product_name_raw.content is defined else '' }}"
+    netbox_dmi_sys_vendor: "{{ (netbox_dmi_sys_vendor_raw.content | default('') | b64decode | trim) if netbox_dmi_sys_vendor_raw is defined and netbox_dmi_sys_vendor_raw.content is defined else '' }}"
+
+- name: Classify virtualization provider
+  ansible.builtin.set_fact:
+    netbox_platform_provider: >-
+      {%- set product = (netbox_dmi_product_name | default('') ~ ' ' ~ netbox_dmi_sys_vendor | default('') ~ ' ' ~ ansible_product_name | default('') ~ ' ' ~ ansible_system_vendor | default('')) | lower -%}
+      {%- set virt_type = ansible_virtualization_type | default('') | lower -%}
+      {%- set virt_role = ansible_virtualization_role | default('') | lower -%}
+      {%- set sdv = netbox_systemd_detect_virt.stdout | default('') | lower -%}
+      {%- if netbox_pve_path.stat.exists | default(false) or netbox_pveversion.rc | default(1) == 0 -%}
+      proxmox_ve_host
+      {%- elif 'proxmox' in product or virt_type in ['lxc', 'kvm'] and 'pve' in (netbox_pveversion.stdout | default('') | lower) -%}
+      proxmox_guest
+      {%- elif 'vmware esxi' in product or 'vmkernel' in product -%}
+      vmware_esxi_host
+      {%- elif 'vmware' in product or 'vmware' in virt_type or netbox_vmware_tools.rc | default(1) == 0 -%}
+      vmware_guest
+      {%- elif virt_role == 'guest' or sdv in ['kvm', 'qemu', 'xen', 'hyperv', 'oracle', 'parallels', 'bhyve'] -%}
+      generic_vm
+      {%- elif virt_role == 'host' -%}
+      hypervisor_host
+      {%- elif sdv in ['docker', 'podman', 'container', 'lxc', 'systemd-nspawn'] -%}
+      container
+      {%- elif virt_role == 'NA' or virt_role == '' -%}
+      bare_metal
+      {%- else -%}
+      unknown
+      {%- endif -%}
+
+- name: Build platform detection fact
+  ansible.builtin.set_fact:
+    netbox_platform_detection:
+      provider: "{{ netbox_platform_provider | trim }}"
+      virtualization_type: "{{ ansible_virtualization_type | default('unknown') }}"
+      virtualization_role: "{{ ansible_virtualization_role | default('unknown') }}"
+      systemd_detect_virt: "{{ netbox_systemd_detect_virt.stdout | default('unavailable') }}"
+      product_name: "{{ netbox_dmi_product_name | default(ansible_product_name | default('')) }}"
+      system_vendor: "{{ netbox_dmi_sys_vendor | default(ansible_system_vendor | default('')) }}"
+      proxmox_marker_present: "{{ netbox_pve_path.stat.exists | default(false) }}"
+      proxmox_version_detected: "{{ netbox_pveversion.rc | default(1) == 0 }}"
+      vmware_tools_detected: "{{ netbox_vmware_tools.rc | default(1) == 0 }}"
+      recommended_inventory_tags: >-
+        {%- set p = netbox_platform_provider | trim -%}
+        {%- if p == 'proxmox_ve_host' -%}['proxmox', 'host']
+        {%- elif p == 'proxmox_guest' -%}['proxmox', 'guest']
+        {%- elif p == 'vmware_esxi_host' -%}['vmware', 'esxi', 'host']
+        {%- elif p == 'vmware_guest' -%}['vmware', 'guest']
+        {%- elif p == 'generic_vm' -%}['virtual_machine']
+        {%- elif p == 'container' -%}['container']
+        {%- elif p == 'bare_metal' -%}['bare_metal']
+        {%- else -%}['unknown']
+        {%- endif -%}
+
+- name: Ensure local reports directory exists
+  ansible.builtin.file:
+    path: reports/platform
+    state: directory
+    mode: '0750'
+  delegate_to: localhost
+  become: false
+  run_once: true
+
+- name: Write platform detection report on controller
+  ansible.builtin.copy:
+    dest: "reports/platform/{{ inventory_hostname }}.json"
+    content: "{{ netbox_platform_detection | to_nice_json }}\n"
+    mode: '0640'
+  delegate_to: localhost
+  become: false
+
+- name: Ensure local facts directory exists on target
+  ansible.builtin.file:
+    path: /etc/ansible/facts.d
+    state: directory
+    mode: '0755'
+  failed_when: false
+
+- name: Install netbox platform local fact
+  ansible.builtin.copy:
+    dest: /etc/ansible/facts.d/netbox_platform.fact
+    content: "{{ netbox_platform_detection | to_nice_json }}\n"
+    mode: '0644'
+  failed_when: false

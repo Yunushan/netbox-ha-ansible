@@ -1,0 +1,12 @@
+---
+- name: Restart redis
+  ansible.builtin.service:
+    name: "{{ netbox_services.redis }}"
+    state: restarted
+  failed_when: false
+
+- name: Restart redis sentinel
+  ansible.builtin.service:
+    name: "{{ netbox_services.redis_sentinel }}"
+    state: restarted
+  failed_when: false

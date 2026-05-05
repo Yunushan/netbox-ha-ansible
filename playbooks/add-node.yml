@@ -1,0 +1,19 @@
+---
+- name: Add or reconfigure a NetBox HA node
+  hosts: "{{ netbox_target_node | default('netbox_cluster') }}"
+  gather_facts: true
+  become: true
+  roles:
+    - role: preflight
+    - role: platform_detect
+    - role: os_packages
+    - role: postgres_patroni
+      when: netbox_postgres_mode == 'patroni'
+    - role: redis_sentinel
+      when: netbox_redis_mode == 'sentinel'
+    - role: load_balancer
+      when: netbox_lb_mode in ['haproxy_keepalived', 'haproxy_only']
+    - role: netbox
+    - role: web
+    - role: diagnostics
+      when: netbox_diagnostics_enabled | bool

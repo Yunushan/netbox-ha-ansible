@@ -1,0 +1,76 @@
+---
+- name: Load OS package variables
+  ansible.builtin.include_vars: "{{ item }}"
+  with_first_found:
+    - files:
+        - "{{ ansible_distribution | lower | replace(' ', '_') }}.yml"
+        - "{{ ansible_os_family | lower }}.yml"
+        - default.yml
+      paths:
+        - "{{ role_path }}/vars"
+
+- name: Build package list
+  ansible.builtin.set_fact:
+    netbox_selected_web_packages: "{{ netbox_os_nginx_packages if netbox_web_engine == 'nginx' else netbox_os_apache_packages }}"
+    netbox_selected_ha_packages: "{{ netbox_os_haproxy_packages if netbox_lb_mode in ['haproxy_keepalived', 'haproxy_only'] else [] }}"
+
+- name: Build final package list
+  ansible.builtin.set_fact:
+    netbox_packages_final: >-
+      {{ (netbox_common_packages + netbox_os_base_packages
+          + (netbox_os_postgres_packages if netbox_postgres_mode == 'patroni' else [])
+          + (netbox_os_redis_packages if netbox_redis_mode == 'sentinel' else [])
+          + netbox_selected_ha_packages
+          + netbox_selected_web_packages
+          + netbox_extra_packages) | unique }}
+
+- name: Enable EPEL on Red Hat family when requested
+  ansible.builtin.package:
+    name: epel-release
+    state: present
+  when:
+    - ansible_os_family == 'RedHat'
+    - netbox_enable_epel | bool
+  failed_when: false
+
+- name: Refresh apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  when:
+    - ansible_os_family == 'Debian'
+    - not netbox_skip_package_install | bool
+
+- name: Refresh zypper cache
+  community.general.zypper:
+    update_cache: true
+  when:
+    - ansible_os_family == 'Suse'
+    - not netbox_skip_package_install | bool
+  failed_when: false
+
+- name: Install platform packages
+  ansible.builtin.package:
+    name: "{{ netbox_packages_final }}"
+    state: present
+  when: not netbox_skip_package_install | bool
+  register: netbox_package_install
+  retries: 3
+  delay: 5
+  until: netbox_package_install is succeeded
+
+- name: Apply service name overrides
+  ansible.builtin.set_fact:
+    netbox_services: "{{ netbox_service_names | combine(netbox_service_overrides, recursive=True) }}"
+
+- name: Apply path defaults
+  ansible.builtin.set_fact:
+    netbox_conf_paths: "{{ netbox_paths }}"
+
+- name: Show package summary
+  ansible.builtin.debug:
+    msg:
+      os_family: "{{ ansible_os_family }}"
+      web: "{{ netbox_web_engine }}"
+      packages: "{{ netbox_packages_final }}"
+      services: "{{ netbox_services }}"

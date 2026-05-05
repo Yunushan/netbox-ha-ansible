@@ -1,0 +1,19 @@
+---
+- name: Converge preflight and platform detection only
+  hosts: all
+  gather_facts: true
+  become: true
+  vars:
+    netbox_expected_nodes: 1
+    netbox_topology_mode: lab_single_node
+    vault_netbox_secret_key: test-secret-key-not-for-production-test-secret-key
+    vault_netbox_api_token_pepper: test-pepper
+    vault_netbox_db_password: test-db
+    vault_postgres_superuser_password: test-pg
+    vault_postgres_replication_password: test-repl
+    vault_redis_password: test-redis
+    vault_haproxy_stats_password: test-haproxy
+    vault_keepalived_auth_pass: testvrid
+  roles:
+    - role: preflight
+    - role: platform_detect

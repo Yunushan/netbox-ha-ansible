@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+BACKUP_DIR="{{ netbox_backup_dir }}"
+RETENTION_DAYS="{{ netbox_backup_retention_days }}"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+WORKDIR="${BACKUP_DIR}/work-${STAMP}"
+ARCHIVE="${BACKUP_DIR}/netbox-${STAMP}.tar.gz"
+DB_HOST="{{ external_postgresql_host if netbox_postgres_mode == 'external' else netbox_database_host }}"
+DB_PORT="{{ external_postgresql_port if netbox_postgres_mode == 'external' else netbox_database_port }}"
+DB_NAME="{{ netbox_db_name }}"
+DB_USER="{{ netbox_db_user }}"
+export PGPASSWORD="{{ netbox_db_password }}"
+
+mkdir -p "${WORKDIR}" "${BACKUP_DIR}"
+chmod 0750 "${BACKUP_DIR}"
+
+echo "[backup] dumping PostgreSQL database ${DB_NAME} from ${DB_HOST}:${DB_PORT}"
+pg_dump -h "${DB_HOST}" -p "${DB_PORT}" -U "${DB_USER}" -Fc "${DB_NAME}" > "${WORKDIR}/netbox.pgcustom"
+
+echo "[backup] archiving media, reports, scripts, and config"
+tar -C / -czf "${WORKDIR}/netbox-files.tar.gz" \
+  "{{ netbox_config_dir | regex_replace('^/', '') }}/configuration.py" \
+  "{{ netbox_media_root | regex_replace('^/', '') }}" \
+  "{{ netbox_reports_root | regex_replace('^/', '') }}" \
+  "{{ netbox_scripts_root | regex_replace('^/', '') }}" \
+  2>/dev/null || true
+
+cat > "${WORKDIR}/manifest.json" <<JSON
+{
+  "created_utc": "${STAMP}",
+  "host": "$(hostname -f 2>/dev/null || hostname)",
+  "netbox_version": "{{ netbox_version }}",
+  "database": "${DB_NAME}",
+  "cluster": "{{ netbox_cluster_name }}"
+}
+JSON
+
+tar -C "${WORKDIR}" -czf "${ARCHIVE}" .
+rm -rf "${WORKDIR}"
+find "${BACKUP_DIR}" -type f -name 'netbox-*.tar.gz' -mtime +"${RETENTION_DAYS}" -delete
+
+echo "[backup] complete: ${ARCHIVE}"

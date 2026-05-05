@@ -1,0 +1,38 @@
+---
+- name: Ensure backup directory exists
+  ansible.builtin.file:
+    path: "{{ netbox_backup_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0750'
+
+- name: Install backup script
+  ansible.builtin.template:
+    src: netbox-ha-backup.sh.j2
+    dest: /usr/local/sbin/netbox-ha-backup
+    owner: root
+    group: root
+    mode: '0750'
+  no_log: true
+
+- name: Install restore script
+  ansible.builtin.template:
+    src: netbox-ha-restore.sh.j2
+    dest: /usr/local/sbin/netbox-ha-restore
+    owner: root
+    group: root
+    mode: '0750'
+  no_log: true
+
+- name: Install cron backup job
+  ansible.builtin.cron:
+    name: netbox-ha-backup
+    user: root
+    minute: "{{ netbox_backup_schedule.split()[0] }}"
+    hour: "{{ netbox_backup_schedule.split()[1] }}"
+    day: "{{ netbox_backup_schedule.split()[2] }}"
+    month: "{{ netbox_backup_schedule.split()[3] }}"
+    weekday: "{{ netbox_backup_schedule.split()[4] }}"
+    job: "/usr/local/sbin/netbox-ha-backup --once >/var/log/netbox-ha-backup.log 2>&1"
+  when: netbox_backup_enabled | bool

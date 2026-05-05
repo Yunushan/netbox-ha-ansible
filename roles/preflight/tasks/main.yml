@@ -1,0 +1,86 @@
+---
+- name: Assert netbox_cluster inventory group exists
+  ansible.builtin.assert:
+    that:
+      - groups['netbox_cluster'] is defined
+      - groups['netbox_cluster'] | length > 0
+    fail_msg: "Inventory must define a netbox_cluster group."
+
+- name: Assert expected node count for compact topology
+  ansible.builtin.assert:
+    that:
+      - groups['netbox_cluster'] | length == netbox_expected_nodes | int
+    fail_msg: >-
+      compact_3_node mode expects {{ netbox_expected_nodes }} nodes in netbox_cluster.
+      Found {{ groups['netbox_cluster'] | length }}.
+  when: netbox_topology_mode == 'compact_3_node'
+
+- name: Resolve node IP
+  ansible.builtin.set_fact:
+    netbox_effective_node_ip: >-
+      {{ netbox_node_ip | default(ansible_host | default(ansible_default_ipv4.address | default('127.0.0.1'))) }}
+
+- name: Validate requested web engine
+  ansible.builtin.assert:
+    that:
+      - netbox_web_engine in ['nginx', 'apache']
+    fail_msg: "netbox_web_engine must be nginx or apache."
+
+- name: Validate component modes
+  ansible.builtin.assert:
+    that:
+      - netbox_postgres_mode in ['patroni', 'external']
+      - netbox_redis_mode in ['sentinel', 'external']
+      - netbox_lb_mode in ['haproxy_keepalived', 'haproxy_only', 'external', 'none']
+    fail_msg: "Invalid HA mode variable. Check group_vars/all.yml."
+
+- name: Validate required secret variables are defined
+  ansible.builtin.assert:
+    that:
+      - netbox_secret_key is defined
+      - netbox_db_password is defined
+      - redis_password is defined
+      - haproxy_stats_password is defined
+      - keepalived_auth_pass is defined
+    fail_msg: >-
+      Required secrets are missing. Copy group_vars/vault.example.yml to group_vars/vault.yml,
+      run scripts/generate-secrets.sh --write group_vars/vault.yml, and encrypt it.
+  no_log: true
+
+- name: Validate supported OS family or explicit override
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family in netbox_supported_os_families or netbox_allow_unknown_os | default(false) | bool
+    fail_msg: >-
+      {{ ansible_distribution }} / {{ ansible_os_family }} is not in the built-in support matrix.
+      Set netbox_allow_unknown_os=true and provide package overrides to continue.
+  vars:
+    netbox_supported_os_families:
+      - Debian
+      - RedHat
+      - Suse
+      - Archlinux
+      - Gentoo
+      - FreeBSD
+      - OpenBSD
+      - NetBSD
+
+- name: Warn when running BSD tier
+  ansible.builtin.debug:
+    msg: >-
+      BSD branch selected for {{ ansible_distribution }}. Validate package names, rc.d scripts,
+      media storage, and Python/PostgreSQL/Redis versions in staging before production.
+  when: ansible_os_family in ['FreeBSD', 'OpenBSD', 'NetBSD']
+
+- name: Show preflight summary
+  ansible.builtin.debug:
+    msg:
+      cluster: "{{ netbox_cluster_name }}"
+      host: "{{ inventory_hostname }}"
+      node_ip: "{{ netbox_effective_node_ip }}"
+      os: "{{ ansible_distribution }} {{ ansible_distribution_version }}"
+      topology: "{{ netbox_topology_mode }}"
+      web_engine: "{{ netbox_web_engine }}"
+      postgres_mode: "{{ netbox_postgres_mode }}"
+      redis_mode: "{{ netbox_redis_mode }}"
+      lb_mode: "{{ netbox_lb_mode }}"

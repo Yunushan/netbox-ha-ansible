@@ -1,0 +1,15 @@
+---
+# Copy to group_vars/vault.yml, generate real values, and encrypt with ansible-vault.
+# Never commit group_vars/vault.yml.
+
+vault_netbox_secret_key: "CHANGE_ME_generate_with_scripts_generate_secrets"
+vault_netbox_api_token_pepper: "CHANGE_ME_generate_with_scripts_generate_secrets"
+vault_netbox_db_password: "CHANGE_ME_generate_with_scripts_generate_secrets"
+vault_postgres_superuser_password: "CHANGE_ME_generate_with_scripts_generate_secrets"
+vault_postgres_replication_password: "CHANGE_ME_generate_with_scripts_generate_secrets"
+vault_redis_password: "CHANGE_ME_generate_with_scripts_generate_secrets"
+vault_haproxy_stats_password: "CHANGE_ME_generate_with_scripts_generate_secrets"
+vault_keepalived_auth_pass: "CHANGEME42"
+
+# Optional first superuser creation. Disabled unless netbox_create_initial_superuser=true.
+vault_netbox_initial_superuser_password: "CHANGE_ME_generate_with_scripts_generate_secrets"

@@ -1,0 +1,65 @@
+---
+- name: Ensure web configuration directories exist
+  ansible.builtin.file:
+    path: "{{ item | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - "{{ netbox_conf_paths.nginx_site_available }}"
+    - "{{ netbox_conf_paths.apache_site_available }}"
+
+- name: Template Nginx site
+  ansible.builtin.template:
+    src: nginx-netbox.conf.j2
+    dest: "{{ netbox_conf_paths.nginx_site_available }}"
+    owner: root
+    group: root
+    mode: '0644'
+  when: netbox_web_engine == 'nginx'
+  notify: Restart nginx
+
+- name: Enable Nginx site symlink when applicable
+  ansible.builtin.file:
+    src: "{{ netbox_conf_paths.nginx_site_available }}"
+    dest: "{{ netbox_conf_paths.nginx_site_enabled }}"
+    state: link
+    force: true
+  when:
+    - netbox_web_engine == 'nginx'
+    - netbox_conf_paths.nginx_site_available != netbox_conf_paths.nginx_site_enabled
+  notify: Restart nginx
+
+- name: Template Apache site
+  ansible.builtin.template:
+    src: apache-netbox.conf.j2
+    dest: "{{ netbox_conf_paths.apache_site_available }}"
+    owner: root
+    group: root
+    mode: '0644'
+  when: netbox_web_engine == 'apache'
+  notify: Restart apache
+
+- name: Enable Apache proxy modules on Debian family
+  ansible.builtin.command: "a2enmod proxy proxy_http headers ssl"
+  changed_when: false
+  failed_when: false
+  when:
+    - netbox_web_engine == 'apache'
+    - ansible_os_family == 'Debian'
+
+- name: Enable Apache site on Debian family
+  ansible.builtin.command: "a2ensite {{ netbox_conf_paths.apache_site_available | basename }}"
+  changed_when: false
+  failed_when: false
+  when:
+    - netbox_web_engine == 'apache'
+    - ansible_os_family == 'Debian'
+
+- name: Enable and start selected web service
+  ansible.builtin.service:
+    name: "{{ netbox_services.nginx if netbox_web_engine == 'nginx' else netbox_services.apache }}"
+    state: started
+    enabled: true
+  failed_when: false

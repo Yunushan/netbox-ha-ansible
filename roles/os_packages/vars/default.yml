@@ -1,0 +1,33 @@
+---
+netbox_os_base_packages:
+  - curl
+  - git
+  - rsync
+  - tar
+  - unzip
+  - python3
+  - python3-pip
+  - python3-venv
+netbox_os_postgres_packages: []
+netbox_os_redis_packages: []
+netbox_os_haproxy_packages: []
+netbox_os_nginx_packages: []
+netbox_os_apache_packages: []
+netbox_service_names:
+  nginx: nginx
+  apache: apache2
+  haproxy: haproxy
+  keepalived: keepalived
+  redis: redis
+  redis_sentinel: redis-sentinel
+  patroni: patroni
+  etcd: etcd
+netbox_paths:
+  nginx_site_available: /etc/nginx/conf.d/netbox.conf
+  nginx_site_enabled: /etc/nginx/conf.d/netbox.conf
+  apache_site_available: /etc/apache2/sites-available/netbox.conf
+  apache_site_enabled: /etc/apache2/sites-enabled/netbox.conf
+  redis_conf: /etc/redis/redis.conf
+  redis_sentinel_conf: /etc/redis/sentinel.conf
+  patroni_conf: /etc/patroni/netbox.yml
+  etcd_conf: /etc/etcd/etcd.conf.yml

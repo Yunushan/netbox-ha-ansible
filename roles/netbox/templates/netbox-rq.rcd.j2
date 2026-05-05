@@ -1,0 +1,18 @@
+#!/bin/sh
+# PROVIDE: netbox_rq
+# REQUIRE: NETWORKING netbox
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name="netbox_rq"
+rcvar="netbox_rq_enable"
+command="{{ netbox_venv_path }}/bin/python"
+command_args="{{ netbox_current_dir }}/netbox/manage.py rqworker high default low"
+procname="{{ netbox_venv_path }}/bin/python"
+netbox_rq_user="{{ netbox_user }}"
+
+load_rc_config $name
+: ${netbox_rq_enable:=NO}
+
+run_rc_command "$1"

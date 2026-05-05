@@ -1,0 +1,26 @@
+{% set node_ip = netbox_node_ip | default(ansible_host | default(ansible_default_ipv4.address)) %}
+{% set initial_cluster = [] %}
+{% for host in groups['netbox_cluster'] %}
+{% set _ = initial_cluster.append(host ~ '=http://' ~ (hostvars[host].netbox_node_ip | default(hostvars[host].ansible_host)) ~ ':' ~ etcd_peer_port|string) %}
+{% endfor %}
+{% if ansible_os_family == 'Debian' %}
+ETCD_NAME="{{ inventory_hostname }}"
+ETCD_DATA_DIR="{{ etcd_data_dir }}"
+ETCD_LISTEN_PEER_URLS="http://{{ node_ip }}:{{ etcd_peer_port }}"
+ETCD_LISTEN_CLIENT_URLS="http://{{ node_ip }}:{{ etcd_client_port }},http://127.0.0.1:{{ etcd_client_port }}"
+ETCD_INITIAL_ADVERTISE_PEER_URLS="http://{{ node_ip }}:{{ etcd_peer_port }}"
+ETCD_ADVERTISE_CLIENT_URLS="http://{{ node_ip }}:{{ etcd_client_port }}"
+ETCD_INITIAL_CLUSTER="{{ initial_cluster | join(',') }}"
+ETCD_INITIAL_CLUSTER_TOKEN="{{ netbox_cluster_name }}-etcd"
+ETCD_INITIAL_CLUSTER_STATE="new"
+{% else %}
+name: "{{ inventory_hostname }}"
+data-dir: "{{ etcd_data_dir }}"
+listen-peer-urls: "http://{{ node_ip }}:{{ etcd_peer_port }}"
+listen-client-urls: "http://{{ node_ip }}:{{ etcd_client_port }},http://127.0.0.1:{{ etcd_client_port }}"
+initial-advertise-peer-urls: "http://{{ node_ip }}:{{ etcd_peer_port }}"
+advertise-client-urls: "http://{{ node_ip }}:{{ etcd_client_port }}"
+initial-cluster: "{{ initial_cluster | join(',') }}"
+initial-cluster-token: "{{ netbox_cluster_name }}-etcd"
+initial-cluster-state: "new"
+{% endif %}

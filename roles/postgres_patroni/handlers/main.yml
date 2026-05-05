@@ -1,0 +1,12 @@
+---
+- name: Restart etcd
+  ansible.builtin.service:
+    name: "{{ netbox_services.etcd }}"
+    state: restarted
+  failed_when: false
+
+- name: Restart patroni
+  ansible.builtin.service:
+    name: "{{ netbox_services.patroni }}"
+    state: restarted
+  failed_when: false

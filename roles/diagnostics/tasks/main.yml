@@ -1,0 +1,24 @@
+---
+- name: Install health script
+  ansible.builtin.template:
+    src: netbox-ha-health.sh.j2
+    dest: /usr/local/sbin/netbox-ha-health
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Install support bundle script
+  ansible.builtin.template:
+    src: netbox-ha-support-bundle.sh.j2
+    dest: /usr/local/sbin/netbox-ha-support-bundle
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Ensure diagnostics directory exists
+  ansible.builtin.file:
+    path: "{{ netbox_diagnostics_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0750'

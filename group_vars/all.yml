@@ -1,0 +1,255 @@
+---
+# Global defaults for the NetBox HA Ansible Deployment Kit.
+# Copy values into inventory/group_vars as needed. Secrets belong in vault.yml.
+
+# -----------------------------------------------------------------------------
+# Cluster identity
+# -----------------------------------------------------------------------------
+netbox_cluster_name: netbox-ha
+netbox_expected_nodes: 3
+netbox_topology_mode: compact_3_node
+netbox_domain: netbox.example.com
+netbox_vip: 192.0.2.10
+netbox_vip_interface: auto
+netbox_vip_provider: keepalived  # keepalived, carp, external, none
+netbox_allowed_hosts:
+  - "{{ netbox_domain }}"
+  - "{{ netbox_vip }}"
+  - localhost
+  - 127.0.0.1
+netbox_csrf_trusted_origins:
+  - "https://{{ netbox_domain }}"
+
+# -----------------------------------------------------------------------------
+# Versions. Use "auto" for OS stable packages where supported.
+# -----------------------------------------------------------------------------
+netbox_version: "4.5.9"
+netbox_download_url: "https://github.com/netbox-community/netbox/archive/refs/tags/v{{ netbox_version }}.tar.gz"
+netbox_python_version: "3.12"
+netbox_python_bin: "python{{ netbox_python_version }}"
+postgresql_version: auto
+redis_version: auto
+
+# NetBox upstream minimums. Keep enabled unless you intentionally maintain a fork.
+netbox_validate_component_versions: true
+netbox_minimum_python_version: "3.12"
+netbox_minimum_postgresql_major: 14
+netbox_minimum_redis_major: 4
+
+# -----------------------------------------------------------------------------
+# Component modes
+# -----------------------------------------------------------------------------
+netbox_postgres_mode: patroni      # patroni or external
+netbox_redis_mode: sentinel        # sentinel or external
+netbox_lb_mode: haproxy_keepalived # haproxy_keepalived, haproxy_only, external, none
+netbox_web_engine: nginx           # nginx or apache
+netbox_enable_tls: false
+netbox_protocol: "{{ 'https' if netbox_enable_tls else 'http' }}"
+
+# -----------------------------------------------------------------------------
+# Filesystem and users
+# -----------------------------------------------------------------------------
+netbox_user: netbox
+netbox_group: netbox
+netbox_install_root: /opt
+netbox_release_dir: "{{ netbox_install_root }}/netbox-{{ netbox_version }}"
+netbox_current_dir: "{{ netbox_install_root }}/netbox"
+netbox_venv_path: "{{ netbox_current_dir }}/venv"
+netbox_config_dir: "{{ netbox_current_dir }}/netbox/netbox"
+netbox_media_root: "{{ netbox_current_dir }}/netbox/media"
+netbox_reports_root: "{{ netbox_current_dir }}/netbox/reports"
+netbox_scripts_root: "{{ netbox_current_dir }}/netbox/scripts"
+netbox_log_dir: /var/log/netbox
+netbox_static_root: "{{ netbox_current_dir }}/netbox/static"
+
+# Shared media options. Use S3-compatible storage or an enterprise storage design for active/active clusters.
+netbox_storage_backend: filesystem  # filesystem, s3
+netbox_storage_config: {}
+
+# -----------------------------------------------------------------------------
+# NetBox application settings
+# -----------------------------------------------------------------------------
+netbox_secret_key: "{{ vault_netbox_secret_key }}"
+netbox_admins: []
+netbox_time_zone: UTC
+netbox_login_required: false
+netbox_metrics_enabled: true
+netbox_changelog_retention: 90
+netbox_job_retention: 90
+netbox_plugins: []
+netbox_plugins_config: {}
+netbox_configuration_extra: {}
+netbox_api_token_peppers:
+  - "{{ vault_netbox_api_token_pepper }}"
+
+# Optional first superuser creation. Disabled by default; create interactively or enable only in a private vault.
+netbox_create_initial_superuser: false
+netbox_initial_superuser_name: admin
+netbox_initial_superuser_email: admin@example.com
+netbox_initial_superuser_password: "{{ vault_netbox_initial_superuser_password | default(omit) }}"
+
+# Gunicorn / workers
+netbox_gunicorn_bind: 127.0.0.1
+netbox_gunicorn_port: 8001
+netbox_gunicorn_workers: "{{ [2, (ansible_processor_vcpus | default(2) | int * 2 + 1)] | max }}"
+netbox_gunicorn_timeout: 120
+netbox_gunicorn_graceful_timeout: 30
+netbox_gunicorn_max_requests: 5000
+netbox_gunicorn_max_requests_jitter: 500
+
+# -----------------------------------------------------------------------------
+# PostgreSQL / Patroni
+# -----------------------------------------------------------------------------
+netbox_db_name: netbox
+netbox_db_user: netbox
+netbox_db_password: "{{ vault_netbox_db_password }}"
+netbox_database_host: 127.0.0.1
+netbox_database_port: 6432
+netbox_database_conn_max_age: 300
+netbox_database_options: {}
+postgresql_port: 5432
+postgresql_superuser: postgres
+postgresql_superuser_password: "{{ vault_postgres_superuser_password }}"
+postgresql_replication_user: replicator
+postgresql_replication_password: "{{ vault_postgres_replication_password }}"
+postgresql_data_dir: /var/lib/postgresql/data
+postgresql_bin_dir: auto
+postgresql_parameters:
+  max_connections: 300
+  shared_buffers: 256MB
+  effective_cache_size: 768MB
+  maintenance_work_mem: 64MB
+  checkpoint_completion_target: 0.9
+  wal_buffers: 16MB
+  default_statistics_target: 100
+  random_page_cost: 1.1
+  effective_io_concurrency: 200
+  work_mem: 8MB
+  min_wal_size: 1GB
+  max_wal_size: 4GB
+patroni_scope: "{{ netbox_cluster_name }}-pg"
+patroni_namespace: /service
+patroni_rest_port: 8008
+patroni_ttl: 30
+patroni_loop_wait: 10
+patroni_retry_timeout: 10
+patroni_maximum_lag_on_failover: 1048576
+patroni_synchronous_mode: true
+patroni_synchronous_mode_strict: false
+patroni_create_db: true
+etcd_client_port: 2379
+etcd_peer_port: 2380
+etcd_data_dir: /var/lib/etcd/netbox-ha
+
+# External PostgreSQL mode
+external_postgresql_host: db.example.com
+external_postgresql_port: 5432
+external_postgresql_sslmode: prefer
+
+# -----------------------------------------------------------------------------
+# Redis / Sentinel
+# -----------------------------------------------------------------------------
+redis_port: 6379
+redis_bind: "{{ netbox_node_ip | default(ansible_host | default(ansible_default_ipv4.address | default('127.0.0.1'))) }}"
+redis_password: "{{ vault_redis_password }}"
+redis_maxmemory: 512mb
+redis_maxmemory_policy: allkeys-lru
+redis_appendonly: true
+redis_save_policy:
+  - "900 1"
+  - "300 10"
+  - "60 10000"
+redis_sentinel_port: 26379
+redis_sentinel_service_name: netbox-redis
+redis_sentinel_quorum: 2
+redis_sentinel_down_after_ms: 10000
+redis_sentinel_failover_timeout: 60000
+redis_sentinel_parallel_syncs: 1
+redis_sentinel_timeout: 5000
+netbox_redis_use_sentinel: "{{ netbox_redis_mode == 'sentinel' }}"
+netbox_redis_tasks_database: 0
+netbox_redis_cache_database: 1
+netbox_redis_ssl: false
+
+# External Redis mode
+external_redis_host: redis.example.com
+external_redis_port: 6379
+external_redis_password: "{{ redis_password }}"
+
+# -----------------------------------------------------------------------------
+# Web, TLS, load balancing
+# -----------------------------------------------------------------------------
+netbox_web_listen_address: 0.0.0.0
+netbox_web_listen_port: 8080
+netbox_web_https_port: 8443
+netbox_tls_cert_path: /etc/ssl/certs/netbox.crt
+netbox_tls_key_path: /etc/ssl/private/netbox.key
+netbox_tls_chain_path: ""
+netbox_security_headers: true
+netbox_hsts_enabled: true
+netbox_hsts_seconds: 31536000
+netbox_client_max_body_size: 25m
+
+haproxy_global_maxconn: 4096
+haproxy_stats_enabled: true
+haproxy_stats_bind: 127.0.0.1:8404
+haproxy_stats_user: admin
+haproxy_stats_password: "{{ vault_haproxy_stats_password }}"
+haproxy_frontend_http_port: 80
+haproxy_frontend_https_port: 443
+haproxy_postgres_frontend_port: 6432
+haproxy_enable_https_frontend: "{{ netbox_enable_tls }}"
+haproxy_tls_cert_bundle: /etc/haproxy/certs/netbox.pem
+haproxy_health_uri: /api/status/
+
+keepalived_auth_pass: "{{ vault_keepalived_auth_pass }}"
+keepalived_virtual_router_id: 51
+keepalived_advert_int: 1
+keepalived_priority: "{{ netbox_node_priority | default(100) }}"
+keepalived_track_script_enabled: true
+
+# -----------------------------------------------------------------------------
+# Backup / diagnostics
+# -----------------------------------------------------------------------------
+netbox_backup_enabled: true
+netbox_backup_dir: /var/backups/netbox
+netbox_backup_retention_days: 14
+netbox_backup_schedule: "15 2 * * *"
+netbox_backup_compress: true
+netbox_diagnostics_enabled: true
+netbox_diagnostics_dir: /var/tmp/netbox-diagnostics
+
+# -----------------------------------------------------------------------------
+# OS package customization
+# -----------------------------------------------------------------------------
+netbox_enable_epel: true
+netbox_common_packages: []
+netbox_extra_packages: []
+netbox_package_overrides: {}
+netbox_service_overrides: {}
+netbox_skip_package_install: false
+
+# -----------------------------------------------------------------------------
+# Service hardening
+# -----------------------------------------------------------------------------
+netbox_systemd_hardening: true
+netbox_systemd_readwrite_paths:
+  - "{{ netbox_current_dir }}"
+  - "{{ netbox_log_dir }}"
+  - /var/tmp
+  - /run
+
+# -----------------------------------------------------------------------------
+# Firewall. The role does not force a firewall; these are documented defaults.
+# -----------------------------------------------------------------------------
+netbox_firewall_manage: false
+netbox_firewall_allowed_tcp:
+  - 22
+  - "{{ haproxy_frontend_http_port }}"
+  - "{{ haproxy_frontend_https_port }}"
+  - "{{ patroni_rest_port }}"
+  - "{{ etcd_client_port }}"
+  - "{{ etcd_peer_port }}"
+  - "{{ postgresql_port }}"
+  - "{{ redis_port }}"
+  - "{{ redis_sentinel_port }}"

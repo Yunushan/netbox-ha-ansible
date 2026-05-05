@@ -1,0 +1,12 @@
+---
+- name: Restart nginx
+  ansible.builtin.service:
+    name: "{{ netbox_services.nginx }}"
+    state: restarted
+  failed_when: false
+
+- name: Restart apache
+  ansible.builtin.service:
+    name: "{{ netbox_services.apache }}"
+    state: restarted
+  failed_when: false

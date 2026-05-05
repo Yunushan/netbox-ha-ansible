@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ARCHIVE="${1:-}"
+if [[ -z "${ARCHIVE}" || ! -f "${ARCHIVE}" ]]; then
+  echo "Usage: $0 /path/to/netbox-YYYYmmddTHHMMSSZ.tar.gz" >&2
+  exit 2
+fi
+
+DB_HOST="{{ external_postgresql_host if netbox_postgres_mode == 'external' else netbox_database_host }}"
+DB_PORT="{{ external_postgresql_port if netbox_postgres_mode == 'external' else netbox_database_port }}"
+DB_NAME="{{ netbox_db_name }}"
+DB_USER="{{ netbox_db_user }}"
+export PGPASSWORD="{{ netbox_db_password }}"
+TMPDIR="$(mktemp -d /var/tmp/netbox-restore.XXXXXX)"
+trap 'rm -rf "${TMPDIR}"' EXIT
+
+echo "[restore] extracting ${ARCHIVE}"
+tar -C "${TMPDIR}" -xzf "${ARCHIVE}"
+
+echo "[restore] stopping NetBox services"
+systemctl stop netbox-rq netbox 2>/dev/null || service netbox_rq stop 2>/dev/null || true
+
+echo "[restore] restoring PostgreSQL database ${DB_NAME}"
+pg_restore -h "${DB_HOST}" -p "${DB_PORT}" -U "${DB_USER}" -d "${DB_NAME}" --clean --if-exists "${TMPDIR}/netbox.pgcustom"
+
+echo "[restore] restoring files"
+tar -C / -xzf "${TMPDIR}/netbox-files.tar.gz" || true
+
+echo "[restore] running migrations and starting services"
+{{ netbox_current_dir }}/upgrade.sh
+systemctl start netbox netbox-rq 2>/dev/null || service netbox start 2>/dev/null || true
+
+echo "[restore] complete"

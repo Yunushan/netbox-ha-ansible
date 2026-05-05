@@ -1,0 +1,188 @@
+---
+- name: Resolve NetBox service manager
+  ansible.builtin.set_fact:
+    netbox_service_manager_effective: >-
+      {{ 'systemd' if ansible_service_mgr | default('') == 'systemd' else
+         'openrc' if ansible_service_mgr | default('') == 'openrc' else
+         'rcd' if ansible_os_family in ['FreeBSD', 'OpenBSD', 'NetBSD'] else
+         ansible_service_mgr | default('unknown') }}
+
+- name: Ensure NetBox group exists
+  ansible.builtin.group:
+    name: "{{ netbox_group }}"
+    system: true
+    state: present
+  failed_when: false
+
+- name: Ensure NetBox user exists
+  ansible.builtin.user:
+    name: "{{ netbox_user }}"
+    group: "{{ netbox_group }}"
+    home: "{{ netbox_current_dir }}"
+    shell: /usr/sbin/nologin
+    system: true
+    create_home: false
+    state: present
+  failed_when: false
+
+- name: Ensure NetBox directories exist
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default(netbox_user) }}"
+    group: "{{ item.group | default(netbox_group) }}"
+    mode: "{{ item.mode | default('0755') }}"
+  loop:
+    - path: "{{ netbox_install_root }}"
+      owner: root
+      group: root
+    - path: "{{ netbox_log_dir }}"
+    - path: /var/tmp/netbox
+    - path: /tmp/netbox-download
+      owner: root
+      group: root
+
+- name: Download NetBox release tarball
+  ansible.builtin.get_url:
+    url: "{{ netbox_download_url }}"
+    dest: "/tmp/netbox-download/netbox-v{{ netbox_version }}.tar.gz"
+    mode: '0644'
+    timeout: 60
+  register: netbox_download
+
+- name: Extract NetBox release
+  ansible.builtin.unarchive:
+    src: "/tmp/netbox-download/netbox-v{{ netbox_version }}.tar.gz"
+    dest: "{{ netbox_install_root }}"
+    remote_src: true
+    creates: "{{ netbox_release_dir }}"
+    owner: "{{ netbox_user }}"
+    group: "{{ netbox_group }}"
+
+- name: Link current NetBox release
+  ansible.builtin.file:
+    src: "{{ netbox_release_dir }}"
+    dest: "{{ netbox_current_dir }}"
+    state: link
+    force: true
+    owner: "{{ netbox_user }}"
+    group: "{{ netbox_group }}"
+
+- name: Ensure NetBox runtime directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ netbox_user }}"
+    group: "{{ netbox_group }}"
+    mode: '0755'
+  loop:
+    - "{{ netbox_media_root }}"
+    - "{{ netbox_reports_root }}"
+    - "{{ netbox_scripts_root }}"
+
+- name: Template NetBox configuration.py
+  ansible.builtin.template:
+    src: configuration.py.j2
+    dest: "{{ netbox_config_dir }}/configuration.py"
+    owner: "{{ netbox_user }}"
+    group: "{{ netbox_group }}"
+    mode: '0640'
+  notify: Restart netbox services
+  no_log: true
+
+- name: Template Gunicorn configuration
+  ansible.builtin.template:
+    src: gunicorn.py.j2
+    dest: "{{ netbox_current_dir }}/gunicorn.py"
+    owner: "{{ netbox_user }}"
+    group: "{{ netbox_group }}"
+    mode: '0644'
+  notify: Restart netbox services
+
+- name: Run NetBox upgrade script
+  ansible.builtin.command: "{{ netbox_current_dir }}/upgrade.sh"
+  args:
+    chdir: "{{ netbox_current_dir }}"
+  become_user: root
+  register: netbox_upgrade
+  changed_when: true
+  environment:
+    PYTHON: "{{ netbox_python_bin if netbox_python_version != 'auto' else 'python3' }}"
+
+- name: Ensure NetBox ownership after upgrade
+  ansible.builtin.file:
+    path: "{{ netbox_current_dir }}"
+    owner: "{{ netbox_user }}"
+    group: "{{ netbox_group }}"
+    recurse: true
+  changed_when: false
+
+- name: Install systemd unit files
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/etc/systemd/system/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - src: netbox.service.j2
+      dest: netbox.service
+    - src: netbox-rq.service.j2
+      dest: netbox-rq.service
+    - src: netbox-housekeeping.service.j2
+      dest: netbox-housekeeping.service
+    - src: netbox-housekeeping.timer.j2
+      dest: netbox-housekeeping.timer
+  when: netbox_service_manager_effective == 'systemd'
+  notify:
+    - Reload systemd
+    - Restart netbox services
+
+- name: Install BSD rc.d scripts
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "/usr/local/etc/rc.d/{{ item.dest }}"
+    owner: root
+    group: wheel
+    mode: '0755'
+  loop:
+    - src: netbox.rcd.j2
+      dest: netbox
+    - src: netbox-rq.rcd.j2
+      dest: netbox_rq
+  when: netbox_service_manager_effective == 'rcd'
+  failed_when: false
+
+- name: Enable and start NetBox services
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: started
+    enabled: true
+  loop:
+    - netbox
+    - netbox-rq
+  failed_when: false
+
+- name: Enable housekeeping timer on systemd
+  ansible.builtin.systemd:
+    name: netbox-housekeeping.timer
+    state: started
+    enabled: true
+    daemon_reload: true
+  when: netbox_service_manager_effective == 'systemd'
+  failed_when: false
+
+- name: Optionally create initial superuser
+  ansible.builtin.command: >-
+    {{ netbox_venv_path }}/bin/python {{ netbox_current_dir }}/netbox/manage.py createsuperuser --no-input
+  args:
+    chdir: "{{ netbox_current_dir }}/netbox"
+  become_user: "{{ netbox_user }}"
+  environment:
+    DJANGO_SUPERUSER_USERNAME: "{{ netbox_initial_superuser_name }}"
+    DJANGO_SUPERUSER_EMAIL: "{{ netbox_initial_superuser_email }}"
+    DJANGO_SUPERUSER_PASSWORD: "{{ netbox_initial_superuser_password }}"
+  run_once: true
+  when: netbox_create_initial_superuser | bool
+  no_log: true
+  failed_when: false

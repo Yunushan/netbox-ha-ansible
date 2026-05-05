@@ -1,0 +1,19 @@
+#!/bin/sh
+# PROVIDE: netbox
+# REQUIRE: NETWORKING
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name="netbox"
+rcvar="netbox_enable"
+command="{{ netbox_venv_path }}/bin/gunicorn"
+command_args="--pythonpath {{ netbox_current_dir }}/netbox --config {{ netbox_current_dir }}/gunicorn.py netbox.wsgi"
+pidfile="/var/tmp/netbox/gunicorn.pid"
+procname="{{ netbox_venv_path }}/bin/python"
+netbox_user="{{ netbox_user }}"
+
+load_rc_config $name
+: ${netbox_enable:=NO}
+
+run_rc_command "$1"
