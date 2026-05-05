@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/assets/netbox-dcim-ha-logo.svg" alt="NetBox HA Ansible logo" width="520" />
-</p>
-
 <h1 align="center">NetBox HA Ansible Deployment Kit</h1>
 
 <p align="center">
