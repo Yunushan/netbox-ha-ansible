@@ -1,2 +1,3 @@
 ---
-- import_playbook: playbooks/deploy.yml
+- name: Deploy NetBox HA stack
+  ansible.builtin.import_playbook: playbooks/deploy.yml

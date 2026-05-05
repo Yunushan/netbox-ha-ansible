@@ -103,6 +103,7 @@
   ansible.builtin.command: "{{ netbox_current_dir }}/upgrade.sh"
   args:
     chdir: "{{ netbox_current_dir }}"
+  become: true
   become_user: root
   register: netbox_upgrade
   changed_when: true
@@ -177,6 +178,7 @@
     {{ netbox_venv_path }}/bin/python {{ netbox_current_dir }}/netbox/manage.py createsuperuser --no-input
   args:
     chdir: "{{ netbox_current_dir }}/netbox"
+  become: true
   become_user: "{{ netbox_user }}"
   environment:
     DJANGO_SUPERUSER_USERNAME: "{{ netbox_initial_superuser_name }}"

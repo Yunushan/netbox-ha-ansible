@@ -1,9 +1,13 @@
 ---
 - name: Resolve Redis primary address
   ansible.builtin.set_fact:
-    redis_primary_host: "{{ groups['netbox_cluster'][0] }}"
-    redis_primary_ip: "{{ hostvars[groups['netbox_cluster'][0]].netbox_node_ip | default(hostvars[groups['netbox_cluster'][0]].ansible_host) }}"
-    redis_node_ip_effective: "{{ netbox_node_ip | default(ansible_host | default(ansible_default_ipv4.address)) }}"
+    redis_sentinel_primary_host: "{{ groups['netbox_cluster'][0] }}"
+    redis_sentinel_primary_ip: >-
+      {{
+        hostvars[groups['netbox_cluster'][0]].netbox_node_ip
+        | default(hostvars[groups['netbox_cluster'][0]].ansible_host)
+      }}
+    redis_sentinel_node_ip_effective: "{{ netbox_node_ip | default(ansible_host | default(ansible_default_ipv4.address)) }}"
 
 - name: Ensure Redis configuration directory exists
   ansible.builtin.file:
@@ -52,14 +56,14 @@
 
 - name: Wait for Redis port
   ansible.builtin.wait_for:
-    host: "{{ redis_node_ip_effective }}"
+    host: "{{ redis_sentinel_node_ip_effective }}"
     port: "{{ redis_port }}"
     timeout: 60
   failed_when: false
 
 - name: Wait for Sentinel port
   ansible.builtin.wait_for:
-    host: "{{ redis_node_ip_effective }}"
+    host: "{{ redis_sentinel_node_ip_effective }}"
     port: "{{ redis_sentinel_port }}"
     timeout: 60
   failed_when: false

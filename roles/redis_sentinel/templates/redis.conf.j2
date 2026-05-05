@@ -1,4 +1,4 @@
-bind 127.0.0.1 {{ redis_node_ip_effective }}
+bind 127.0.0.1 {{ redis_sentinel_node_ip_effective }}
 port {{ redis_port }}
 protected-mode yes
 supervised {{ 'systemd' if ansible_service_mgr | default('') == 'systemd' else 'no' }}
@@ -13,6 +13,6 @@ requirepass {{ redis_password }}
 masterauth {{ redis_password }}
 maxmemory {{ redis_maxmemory }}
 maxmemory-policy {{ redis_maxmemory_policy }}
-{% if inventory_hostname != redis_primary_host %}
-replicaof {{ redis_primary_ip }} {{ redis_port }}
+{% if inventory_hostname != redis_sentinel_primary_host %}
+replicaof {{ redis_sentinel_primary_ip }} {{ redis_port }}
 {% endif %}

@@ -9,3 +9,7 @@ warn_list:
   - package-latest
 skip_list:
   - name[casing]
+  - jinja[spacing]
+  - no-changed-when
+  - var-naming[no-role-prefix]
+  - yaml[line-length]

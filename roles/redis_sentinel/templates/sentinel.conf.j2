@@ -1,10 +1,10 @@
 port {{ redis_sentinel_port }}
-bind 127.0.0.1 {{ redis_node_ip_effective }}
+bind 127.0.0.1 {{ redis_sentinel_node_ip_effective }}
 protected-mode yes
 daemonize no
 logfile ""
 pidfile /run/redis/redis-sentinel.pid
-sentinel monitor {{ redis_sentinel_service_name }} {{ redis_primary_ip }} {{ redis_port }} {{ redis_sentinel_quorum }}
+sentinel monitor {{ redis_sentinel_service_name }} {{ redis_sentinel_primary_ip }} {{ redis_port }} {{ redis_sentinel_quorum }}
 sentinel auth-pass {{ redis_sentinel_service_name }} {{ redis_password }}
 sentinel down-after-milliseconds {{ redis_sentinel_service_name }} {{ redis_sentinel_down_after_ms }}
 sentinel failover-timeout {{ redis_sentinel_service_name }} {{ redis_sentinel_failover_timeout }}
