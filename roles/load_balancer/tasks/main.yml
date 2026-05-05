@@ -60,7 +60,9 @@
       # Example only. Adapt to your BSD release and interface naming.
       # ifconfig_{{ netbox_vip_interface }}="inet {{ netbox_node_ip | default(ansible_host) }} netmask 255.255.255.0"
       # cloned_interfaces="carp0"
-      # ifconfig_carp0="vhid {{ keepalived_virtual_router_id }} advskew {{ 255 - (keepalived_priority | int) }} pass {{ keepalived_auth_pass }} {{ netbox_vip }}/32"
+      # ifconfig_carp0 uses vhid {{ keepalived_virtual_router_id }}
+      # ifconfig_carp0 advskew {{ 255 - (keepalived_priority | int) }}
+      # ifconfig_carp0 pass {{ keepalived_auth_pass }} {{ netbox_vip }}/32
   when:
     - netbox_vip_provider == 'carp'
     - ansible_os_family in ['FreeBSD', 'OpenBSD', 'NetBSD']

@@ -40,13 +40,31 @@
 
 - name: Decode DMI facts
   ansible.builtin.set_fact:
-    netbox_dmi_product_name: "{{ (netbox_dmi_product_name_raw.content | default('') | b64decode | trim) if netbox_dmi_product_name_raw is defined and netbox_dmi_product_name_raw.content is defined else '' }}"
-    netbox_dmi_sys_vendor: "{{ (netbox_dmi_sys_vendor_raw.content | default('') | b64decode | trim) if netbox_dmi_sys_vendor_raw is defined and netbox_dmi_sys_vendor_raw.content is defined else '' }}"
+    netbox_dmi_product_name: >-
+      {{
+        (netbox_dmi_product_name_raw.content | default('') | b64decode | trim)
+        if netbox_dmi_product_name_raw is defined
+        and netbox_dmi_product_name_raw.content is defined
+        else ''
+      }}
+    netbox_dmi_sys_vendor: >-
+      {{
+        (netbox_dmi_sys_vendor_raw.content | default('') | b64decode | trim)
+        if netbox_dmi_sys_vendor_raw is defined
+        and netbox_dmi_sys_vendor_raw.content is defined
+        else ''
+      }}
 
 - name: Classify virtualization provider
   ansible.builtin.set_fact:
     netbox_platform_provider: >-
-      {%- set product = (netbox_dmi_product_name | default('') ~ ' ' ~ netbox_dmi_sys_vendor | default('') ~ ' ' ~ ansible_product_name | default('') ~ ' ' ~ ansible_system_vendor | default('')) | lower -%}
+      {%- set product_parts = [
+        netbox_dmi_product_name | default(''),
+        netbox_dmi_sys_vendor | default(''),
+        ansible_product_name | default(''),
+        ansible_system_vendor | default('')
+      ] -%}
+      {%- set product = product_parts | join(' ') | lower -%}
       {%- set virt_type = ansible_virtualization_type | default('') | lower -%}
       {%- set virt_role = ansible_virtualization_role | default('') | lower -%}
       {%- set sdv = netbox_systemd_detect_virt.stdout | default('') | lower -%}

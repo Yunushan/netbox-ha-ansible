@@ -41,7 +41,7 @@ netbox_minimum_redis_major: 4
 # -----------------------------------------------------------------------------
 netbox_postgres_mode: patroni      # patroni or external
 netbox_redis_mode: sentinel        # sentinel or external
-netbox_lb_mode: haproxy_keepalived # haproxy_keepalived, haproxy_only, external, none
+netbox_lb_mode: haproxy_keepalived  # haproxy_keepalived, haproxy_only, external, none
 netbox_web_engine: nginx           # nginx or apache
 netbox_enable_tls: false
 netbox_protocol: "{{ 'https' if netbox_enable_tls else 'http' }}"

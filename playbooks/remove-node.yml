@@ -1,14 +1,17 @@
 ---
 - name: Prepare a NetBox HA node for removal
-  hosts: "{{ netbox_target_node }}"
+  hosts: "{{ netbox_target_node | default('netbox_cluster') }}"
   gather_facts: true
   become: true
   tasks:
-    - name: Require explicit confirmation
+    - name: Require explicit target and confirmation
       ansible.builtin.assert:
         that:
+          - netbox_target_node is defined
           - netbox_remove_confirm | default(false) | bool
-        fail_msg: "Set -e netbox_remove_confirm=true after draining the node."
+        fail_msg: >-
+          Set -e netbox_target_node=<inventory-host> -e netbox_remove_confirm=true
+          after draining the node.
 
     - name: Stop NetBox services
       ansible.builtin.service:
