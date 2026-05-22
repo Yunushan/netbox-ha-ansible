@@ -1,7 +1,7 @@
 <h1 align="center">NetBox HA Ansible Deployment Kit</h1>
 
 <p align="center">
-  <strong>Enterprise-style, three-node full-HA automation for NetBox with Patroni PostgreSQL, Redis Sentinel, active/active NetBox application nodes, Nginx or Apache, HAProxy, VIP failover, platform discovery, backup, diagnostics, and hardened defaults.</strong>
+  <strong>Enterprise-style, three-node full-HA automation for NetBox with Patroni PostgreSQL, Redis Sentinel, active/active NetBox application nodes, Nginx, Apache, Caddy, HAProxy-only, Traefik, Envoy, external web handling, VIP failover, platform discovery, backup, diagnostics, and hardened defaults.</strong>
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
   <img alt="python" src="https://img.shields.io/badge/python-3.12%20default-3776ab" />
   <img alt="linux" src="https://img.shields.io/badge/linux-Ubuntu%20%7C%20Debian%20%7C%20RHEL%20%7C%20Alma%20%7C%20Rocky%20%7C%20Oracle%20%7C%20Gentoo%20%7C%20Mint%20%7C%20Fedora%20%7C%20CentOS%20%7C%20openSUSE%20%7C%20Arch%20%7C%20Manjaro-2aa876" />
   <img alt="bsd" src="https://img.shields.io/badge/bsd-FreeBSD%20%7C%20OpenBSD%20%7C%20NetBSD-7a4dd8" />
-  <img alt="web" src="https://img.shields.io/badge/web-Nginx%20%7C%20Apache-7157c8" />
+  <img alt="web" src="https://img.shields.io/badge/web-Nginx%20%7C%20Apache%20%7C%20Caddy%20%7C%20HAProxy%20%7C%20Traefik%20%7C%20Envoy%20%7C%20external-7157c8" />
 </p>
 
 <p align="center">
@@ -35,12 +35,10 @@
 
 The English README is canonical. Translation PRs are welcome; keep variable names and commands unchanged.
 
-| Language | Language | Language | Language | Language |
-|---|---|---|---|---|
-| [English](README.md) | 中文(简体) planned | हिन्दी planned | Español planned | Français planned |
-| العربية planned | বাংলা planned | Português planned | Русский planned | اردو planned |
-| Bahasa Indonesia planned | Deutsch planned | 日本語 planned | Naija Pidgin planned | मराठी planned |
-| తెలుగు planned | Türkçe planned | தமிழ் planned | 粵語 planned | Tiếng Việt planned |
+| Language | Status |
+|---|---|
+| [English](README.md) | Canonical |
+| [Türkçe](README.tr.md) | 100% completed |
 
 ---
 
@@ -53,7 +51,7 @@ It provides:
 - **Active/active NetBox application nodes** behind HAProxy and a floating VIP.
 - **PostgreSQL HA** using Patroni and an etcd-backed distributed configuration store.
 - **Redis HA** using Redis replication plus Sentinel, with NetBox configured for Sentinel awareness.
-- **Nginx or Apache** as the node-local reverse proxy for Gunicorn.
+- **Nginx, Apache, Caddy, HAProxy-only, Traefik, Envoy, or external web handling** for Gunicorn access.
 - **Adjustable versions** for NetBox, Python, PostgreSQL, Redis, and package names.
 - **Proxmox VE / VMware ESXi / VMware guest / generic VM / bare-metal detection** with per-host JSON reports.
 - **Hardening hooks** for TLS, service sandboxing, headers, firewall, SELinux/AppArmor notes, and secret management.
@@ -84,7 +82,7 @@ Default mode is a compact three-node topology. Every node can run the NetBox app
       ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
       │ nb-ha-1     │     │ nb-ha-2     │     │ nb-ha-3     │
       │ HAProxy     │     │ HAProxy     │     │ HAProxy     │
-      │ Nginx/Apache│     │ Nginx/Apache│     │ Nginx/Apache│
+      │ Web proxy   │     │ Web proxy   │     │ Web proxy   │
       │ Gunicorn    │     │ Gunicorn    │     │ Gunicorn    │
       │ NetBox RQ   │     │ NetBox RQ   │     │ NetBox RQ   │
       │ Patroni/PG  │◄───►│ Patroni/PG  │◄───►│ Patroni/PG  │
@@ -96,7 +94,7 @@ Default mode is a compact three-node topology. Every node can run the NetBox app
 Default data path:
 
 ```text
-HTTPS :443  → HAProxy frontend → Nginx/Apache :8080 → Gunicorn :8001 → NetBox
+HTTPS :443  → HAProxy frontend → Web proxy :8080 → Gunicorn :8001 → NetBox
 DB    :6432 → local HAProxy     → Patroni primary PostgreSQL :5432
 Redis        NetBox Sentinel config → Redis Sentinel :26379 → active Redis master :6379
 ```
@@ -110,6 +108,18 @@ Redis        NetBox Sentinel config → Redis Sentinel :26379 → active Redis m
 | External PostgreSQL | `netbox_postgres_mode: external` | You already operate managed PostgreSQL/Patroni. |
 | External Redis | `netbox_redis_mode: external` | You already operate Redis/Sentinel. |
 | External load balancer | `netbox_lb_mode: external` | F5, AVI, NLB, HAProxy pair, or cloud LB owns the VIP. |
+
+### Web engine modes
+
+| Engine | Variable | Static/media behavior |
+|---|---|---|
+| Nginx | `netbox_web_engine: nginx` | Serves `/static/` and `/media/` locally. |
+| Apache | `netbox_web_engine: apache` | Serves `/static/` and `/media/` locally. |
+| Caddy | `netbox_web_engine: caddy` | Serves `/static/` and `/media/` locally. |
+| HAProxy-only | `netbox_web_engine: haproxy` | Proxies directly to Gunicorn; requires a reachable `netbox_gunicorn_bind` and external static/media handling. |
+| Traefik | `netbox_web_engine: traefik` | Proxies to Gunicorn; use external static/media handling. |
+| Envoy | `netbox_web_engine: envoy` | Proxies to Gunicorn; use external static/media handling. |
+| External | `netbox_web_engine: external` | Ansible does not configure a node-local web proxy. |
 
 ---
 
@@ -195,7 +205,7 @@ Edit `group_vars/all.yml` or add environment-specific files.
 ```yaml
 netbox_domain: netbox.example.com
 netbox_vip: 10.10.10.10
-netbox_web_engine: nginx              # nginx or apache
+netbox_web_engine: nginx              # nginx, apache, caddy, haproxy, traefik, envoy, or external
 netbox_version: "4.5.9"               # adjustable
 netbox_python_version: "3.12"         # adjustable or auto
 postgresql_version: "auto"            # auto uses distro stable package
@@ -238,7 +248,7 @@ All major components have explicit variables and safe defaults.
 | Python | `3.12` | `netbox_python_version`, `netbox_python_bin`, `netbox_venv_path` |
 | PostgreSQL | distro stable / 14+ | `postgresql_version`, `netbox_postgres_mode`, `postgresql_port`, `postgresql_parameters` |
 | Redis | distro stable / 4+ | `redis_version`, `netbox_redis_mode`, `redis_port`, `redis_sentinel_port` |
-| Web | Nginx | `netbox_web_engine`, `netbox_web_listen_port`, `netbox_enable_tls` |
+| Web | Nginx | `netbox_web_engine` (`nginx`, `apache`, `caddy`, `haproxy`, `traefik`, `envoy`, `external`), `netbox_web_listen_port`, `netbox_enable_tls` |
 | HAProxy | enabled | `netbox_lb_mode`, `haproxy_*`, `netbox_vip` |
 | VIP | keepalived | `netbox_vip_provider`, `netbox_vip_interface`, `keepalived_*` |
 | OS packages | per OS family | `netbox_package_overrides`, `netbox_extra_packages` |

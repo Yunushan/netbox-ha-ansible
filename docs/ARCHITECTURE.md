@@ -6,7 +6,7 @@ This kit targets a three-node self-managed NetBox deployment with no single appl
 
 - NetBox application on all nodes.
 - Gunicorn as the local WSGI server.
-- Nginx or Apache as the local reverse proxy.
+- Nginx, Apache, Caddy, HAProxy-only, Traefik, Envoy, or external web handling.
 - HAProxy as the HTTP/HTTPS and PostgreSQL routing tier.
 - keepalived or CARP/external routing for a floating service address.
 - PostgreSQL managed by Patroni with etcd as the distributed configuration store.
@@ -19,8 +19,8 @@ This kit targets a three-node self-managed NetBox deployment with no single appl
 1. DNS resolves `netbox_domain` to `netbox_vip`.
 2. keepalived/CARP/external LB owns the VIP.
 3. HAProxy receives HTTP/HTTPS traffic.
-4. HAProxy load-balances to every healthy node-local Nginx/Apache backend.
-5. Nginx/Apache proxies to Gunicorn.
+4. HAProxy load-balances to every healthy node-local web backend.
+5. The selected web/proxy engine proxies to Gunicorn.
 6. Gunicorn serves NetBox.
 
 ### Database traffic

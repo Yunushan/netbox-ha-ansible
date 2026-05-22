@@ -30,7 +30,7 @@ Variables are defined in `group_vars/all.yml`. Copy values into your inventory, 
 | `netbox_postgres_mode` | `patroni`, `external` | Deploy Patroni or use an external database. |
 | `netbox_redis_mode` | `sentinel`, `external` | Deploy Sentinel or use external Redis/Sentinel. |
 | `netbox_lb_mode` | `haproxy_keepalived`, `haproxy_only`, `external`, `none` | Load-balancer/VIP behavior. |
-| `netbox_web_engine` | `nginx`, `apache` | Node-local web reverse proxy. |
+| `netbox_web_engine` | `nginx`, `apache`, `caddy`, `haproxy`, `traefik`, `envoy`, `external` | Node-local web/proxy behavior. |
 
 ## Secret variables
 
@@ -58,7 +58,8 @@ ansible-vault encrypt group_vars/vault.yml
 
 | Variable | Default | Description |
 |---|---|---|
-| `netbox_enable_tls` | `false` | Enable TLS in node-local Nginx/Apache and HAProxy HTTPS. |
+| `netbox_enable_tls` | `false` | Enable TLS in supported node-local web/proxy engines and HAProxy HTTPS. |
+| `netbox_advanced_proxy_serves_static` | `false` | Acknowledges that advanced proxy modes have a separate static/media serving design. |
 | `netbox_tls_cert_path` | `/etc/ssl/certs/netbox.crt` | Certificate path on each node. |
 | `netbox_tls_key_path` | `/etc/ssl/private/netbox.key` | Private key path on each node. |
 | `haproxy_tls_cert_bundle` | `/etc/haproxy/certs/netbox.pem` | HAProxy combined cert/key bundle. |

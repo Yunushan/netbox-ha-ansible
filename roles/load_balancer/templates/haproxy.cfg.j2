@@ -1,3 +1,4 @@
+{% set netbox_haproxy_backend_port = netbox_gunicorn_port if netbox_web_engine == 'haproxy' else netbox_web_listen_port %}
 global
   log /dev/log local0
   log /dev/log local1 notice
@@ -54,7 +55,7 @@ backend netbox_web_nodes
   option httpchk GET {{ haproxy_health_uri }}
   http-check expect status 200
 {% for host in groups['web_cluster'] | default(groups['netbox_cluster']) %}
-  server {{ host }} {{ hostvars[host].netbox_node_ip | default(hostvars[host].ansible_host) }}:{{ netbox_web_listen_port }} check inter 3s fall 3 rise 2
+  server {{ host }} {{ hostvars[host].netbox_node_ip | default(hostvars[host].ansible_host) }}:{{ netbox_haproxy_backend_port }} check inter 3s fall 3 rise 2
 {% endfor %}
 
 # Local PostgreSQL entrypoint used by NetBox app nodes.

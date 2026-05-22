@@ -11,7 +11,16 @@
 
 - name: Build package list
   ansible.builtin.set_fact:
-    netbox_selected_web_packages: "{{ netbox_os_nginx_packages if netbox_web_engine == 'nginx' else netbox_os_apache_packages }}"
+    netbox_selected_web_packages: >-
+      {{ {
+          'nginx': netbox_os_nginx_packages,
+          'apache': netbox_os_apache_packages,
+          'caddy': netbox_os_caddy_packages,
+          'haproxy': netbox_os_haproxy_packages,
+          'traefik': netbox_os_traefik_packages,
+          'envoy': netbox_os_envoy_packages,
+          'external': []
+        }[netbox_web_engine] }}
     netbox_selected_ha_packages: "{{ netbox_os_haproxy_packages if netbox_lb_mode in ['haproxy_keepalived', 'haproxy_only'] else [] }}"
 
 - name: Build final package list

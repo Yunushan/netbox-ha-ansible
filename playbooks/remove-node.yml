@@ -32,6 +32,9 @@
         - nginx
         - apache2
         - httpd
+        - caddy
+        - traefik
+        - envoy
         - haproxy
         - keepalived
       failed_when: false

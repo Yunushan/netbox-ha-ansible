@@ -6,9 +6,24 @@
     owner: root
     group: root
     mode: '0755'
-  loop:
-    - "{{ netbox_conf_paths.nginx_site_available }}"
-    - "{{ netbox_conf_paths.apache_site_available }}"
+  loop: "{{ netbox_web_config_paths[netbox_web_engine] }}"
+  vars:
+    netbox_web_config_paths:
+      nginx:
+        - "{{ netbox_conf_paths.nginx_site_available }}"
+        - "{{ netbox_conf_paths.nginx_site_enabled }}"
+      apache:
+        - "{{ netbox_conf_paths.apache_site_available }}"
+        - "{{ netbox_conf_paths.apache_site_enabled }}"
+      caddy:
+        - "{{ netbox_conf_paths.caddyfile }}"
+      haproxy: []
+      traefik:
+        - "{{ netbox_conf_paths.traefik_static_conf }}"
+        - "{{ netbox_conf_paths.traefik_dynamic_conf }}"
+      envoy:
+        - "{{ netbox_conf_paths.envoy_conf }}"
+      external: []
 
 - name: Template Nginx site
   ansible.builtin.template:
@@ -57,9 +72,64 @@
     - netbox_web_engine == 'apache'
     - ansible_os_family == 'Debian'
 
+- name: Template Caddy site
+  ansible.builtin.template:
+    src: caddy-netbox.Caddyfile.j2
+    dest: "{{ netbox_conf_paths.caddyfile }}"
+    owner: root
+    group: root
+    mode: '0644'
+  when: netbox_web_engine == 'caddy'
+  notify: Restart caddy
+
+- name: Template Traefik static configuration
+  ansible.builtin.template:
+    src: traefik-static.yml.j2
+    dest: "{{ netbox_conf_paths.traefik_static_conf }}"
+    owner: root
+    group: root
+    mode: '0644'
+  when: netbox_web_engine == 'traefik'
+  notify: Restart traefik
+
+- name: Template Traefik dynamic NetBox route
+  ansible.builtin.template:
+    src: traefik-netbox.yml.j2
+    dest: "{{ netbox_conf_paths.traefik_dynamic_conf }}"
+    owner: root
+    group: root
+    mode: '0644'
+  when: netbox_web_engine == 'traefik'
+  notify: Restart traefik
+
+- name: Template Envoy configuration
+  ansible.builtin.template:
+    src: envoy-netbox.yaml.j2
+    dest: "{{ netbox_conf_paths.envoy_conf }}"
+    owner: root
+    group: root
+    mode: '0644'
+  when: netbox_web_engine == 'envoy'
+  notify: Restart envoy
+
+- name: Report external web engine selection
+  ansible.builtin.debug:
+    msg: >-
+      netbox_web_engine=external selected. The web role will not install,
+      template, or start a node-local reverse proxy.
+  when: netbox_web_engine == 'external'
+
 - name: Enable and start selected web service
   ansible.builtin.service:
-    name: "{{ netbox_services.nginx if netbox_web_engine == 'nginx' else netbox_services.apache }}"
+    name: "{{ netbox_web_service_map[netbox_web_engine] }}"
     state: started
     enabled: true
   failed_when: false
+  when: netbox_web_engine in netbox_web_service_map
+  vars:
+    netbox_web_service_map:
+      nginx: "{{ netbox_services.nginx }}"
+      apache: "{{ netbox_services.apache }}"
+      caddy: "{{ netbox_services.caddy }}"
+      traefik: "{{ netbox_services.traefik }}"
+      envoy: "{{ netbox_services.envoy }}"

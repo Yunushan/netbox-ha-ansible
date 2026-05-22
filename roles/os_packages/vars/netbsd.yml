@@ -32,9 +32,18 @@ netbox_os_nginx_packages:
   - nginx
 netbox_os_apache_packages:
   - apache24
+netbox_os_caddy_packages:
+  - caddy
+netbox_os_traefik_packages:
+  - traefik
+netbox_os_envoy_packages:
+  - envoy
 netbox_service_names:
   nginx: nginx
   apache: apache24
+  caddy: caddy
+  traefik: traefik
+  envoy: envoy
   haproxy: haproxy
   keepalived: keepalived
   redis: redis
@@ -46,6 +55,10 @@ netbox_paths:
   nginx_site_enabled: /usr/pkg/etc/nginx/conf.d/netbox.conf
   apache_site_available: /usr/pkg/etc/httpd/netbox.conf
   apache_site_enabled: /usr/pkg/etc/httpd/netbox.conf
+  caddyfile: /usr/pkg/etc/caddy/Caddyfile
+  traefik_static_conf: /usr/pkg/etc/traefik/traefik.yml
+  traefik_dynamic_conf: /usr/pkg/etc/traefik/dynamic/netbox.yml
+  envoy_conf: /usr/pkg/etc/envoy/envoy.yaml
   redis_conf: /usr/pkg/etc/redis.conf
   redis_sentinel_conf: /usr/pkg/etc/redis-sentinel.conf
   patroni_conf: /usr/pkg/etc/patroni/netbox.yml

@@ -52,7 +52,7 @@ Common causes:
 Check:
 
 ```bash
-systemctl status netbox netbox-rq nginx haproxy
+systemctl status netbox netbox-rq nginx apache2 httpd caddy haproxy traefik envoy
 journalctl -u netbox -u netbox-rq -n 200 --no-pager
 curl -v http://127.0.0.1:8001/
 curl -v http://127.0.0.1:8080/api/status/

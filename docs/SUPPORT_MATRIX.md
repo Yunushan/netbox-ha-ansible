@@ -28,6 +28,13 @@
 |---|---|---|
 | Nginx | `netbox_web_engine: nginx` | `127.0.0.1:8001` |
 | Apache | `netbox_web_engine: apache` | `127.0.0.1:8001` |
+| Caddy | `netbox_web_engine: caddy` | `127.0.0.1:8001` |
+| HAProxy-only | `netbox_web_engine: haproxy` | Direct HAProxy backend to Gunicorn; requires reachable `netbox_gunicorn_bind` |
+| Traefik | `netbox_web_engine: traefik` | `127.0.0.1:8001` |
+| Envoy | `netbox_web_engine: envoy` | `127.0.0.1:8001` |
+| External | `netbox_web_engine: external` | User-managed |
+
+Nginx, Apache, and Caddy serve NetBox static/media assets locally. HAProxy-only, Traefik, Envoy, and external modes are advanced proxy modes and require an explicit static/media serving design.
 
 ## Component versions
 

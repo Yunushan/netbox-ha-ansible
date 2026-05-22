@@ -23,8 +23,39 @@
 - name: Validate requested web engine
   ansible.builtin.assert:
     that:
-      - netbox_web_engine in ['nginx', 'apache']
-    fail_msg: "netbox_web_engine must be nginx or apache."
+      - netbox_web_engine in ['nginx', 'apache', 'caddy', 'haproxy', 'traefik', 'envoy', 'external']
+    fail_msg: >-
+      netbox_web_engine must be nginx, apache, caddy, haproxy, traefik, envoy, or external.
+
+- name: Validate HAProxy-only web engine mode
+  ansible.builtin.assert:
+    that:
+      - netbox_lb_mode in ['haproxy_keepalived', 'haproxy_only']
+    fail_msg: >-
+      netbox_web_engine=haproxy uses the existing HAProxy load-balancer role to route
+      directly to Gunicorn. Set netbox_lb_mode to haproxy_keepalived or haproxy_only.
+  when: netbox_web_engine == 'haproxy'
+
+- name: Validate HAProxy-only Gunicorn bind
+  ansible.builtin.assert:
+    that:
+      - netbox_gunicorn_bind not in ['127.0.0.1', 'localhost']
+    fail_msg: >-
+      netbox_web_engine=haproxy routes HAProxy directly to each node's Gunicorn port.
+      Set netbox_gunicorn_bind to a reachable node address or 0.0.0.0, then restrict
+      access with firewall rules.
+  when: netbox_web_engine == 'haproxy'
+
+- name: Warn about advanced proxy web engines
+  ansible.builtin.debug:
+    msg: >-
+      netbox_web_engine={{ netbox_web_engine }} is an advanced proxy mode. It proxies to
+      Gunicorn but does not serve NetBox static/media assets by itself. Use external
+      static/media handling or set netbox_advanced_proxy_serves_static=true after you
+      have provided that design.
+  when:
+    - netbox_web_engine in ['haproxy', 'traefik', 'envoy', 'external']
+    - not (netbox_advanced_proxy_serves_static | bool)
 
 - name: Validate component modes
   ansible.builtin.assert:

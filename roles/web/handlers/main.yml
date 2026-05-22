@@ -10,3 +10,21 @@
     name: "{{ netbox_services.apache }}"
     state: restarted
   failed_when: false
+
+- name: Restart caddy
+  ansible.builtin.service:
+    name: "{{ netbox_services.caddy }}"
+    state: restarted
+  failed_when: false
+
+- name: Restart traefik
+  ansible.builtin.service:
+    name: "{{ netbox_services.traefik }}"
+    state: restarted
+  failed_when: false
+
+- name: Restart envoy
+  ansible.builtin.service:
+    name: "{{ netbox_services.envoy }}"
+    state: restarted
+  failed_when: false
