@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img alt="license MIT" src="https://img.shields.io/badge/license-MIT-8bd450" />
+  <img alt="license 0BSD" src="https://img.shields.io/badge/license-0BSD-8bd450" />
   <img alt="ansible core" src="https://img.shields.io/badge/ansible-core%202.15%2B-ee6d4a" />
   <img alt="netbox" src="https://img.shields.io/badge/netbox-4.x%20adjustable-009bd8" />
   <img alt="postgresql" src="https://img.shields.io/badge/postgresql-14%2B%20adjustable-336791" />
@@ -383,4 +383,4 @@ ansible-playbook -i inventory/prod.yml playbooks/upgrade.yml --ask-vault-pass
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+0BSD. See [LICENSE](LICENSE).
